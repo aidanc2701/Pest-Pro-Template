@@ -1894,6 +1894,12 @@ I certify that I am authorized to execute this agreement on behalf of the above 
             <option value="table">Table</option>
           </select>
         </label>
+        <label id="addonColumnLabel" style="display:none;">Second column
+          <select id="addonColumnSelect" onchange="onAddonColumnChange()">
+            <option value="Frequency">Frequency</option>
+            <option value="Quantity">Quantity</option>
+          </select>
+        </label>
       </div>
       <div id="addonTextWrap">
         <div id="whatsNotIncluded" class="rich-text-field" data-save="whatsNotIncluded" contenteditable="true" data-placeholder="List services available on an as-needed basis beyond this proposal's scope — e.g. bed bug treatment, wildlife service, termite treatment — with pricing for whenever the situation comes up."></div>
@@ -1904,13 +1910,14 @@ I certify that I am authorized to execute this agreement on behalf of the above 
             <tr>
               <th class="drag-header" style="width:24px;"></th>
               <th style="width:54%;">Item</th>
-              <th style="width:16%;">Frequency</th>
+              <th style="width:16%;" id="addonColumnHeader">Frequency</th>
               <th style="width:16%;">Price</th>
               <th></th>
             </tr>
           </thead>
           <tbody id="addonTableBody"></tbody>
         </table>
+        <datalist id="addonQtyChoices"><option value="N/A"><option value="As-Needed"><option value="1"></datalist>
         <button type="button" class="add-row-btn" onclick="addAddonRow()">+ Add line item</button>
       </div>
     </div>
@@ -3356,14 +3363,15 @@ function addAddonRow(item, qty, price, description){
   const customValue = isKnownItem ? '' : (item || '');
   const customValueEscaped = customValue.replace(/"/g, '&quot;');
   const descEscaped = (description || '').replace(/"/g, '&quot;');
-  const freqEscaped = (qty != null ? qty : 'As-Needed').toString().replace(/"/g, '&quot;');
+  const defaultQty = document.getElementById('addonColumnSelect').value === 'Quantity' ? '1' : 'As-Needed';
+  const freqEscaped = (qty != null ? qty : defaultQty).toString().replace(/"/g, '&quot;');
   tr.innerHTML = `
     <td class="drag" draggable="true">&#8942;&#8942;</td>
     <td>
       <select onchange="onAddonItemChange(this);">${makeOptionsHtml(selectedOption, addonItems)}</select><textarea class="custom-item-input" placeholder="Type item name" style="display:${selectedOption === 'Other (custom)' ? 'block' : 'none'};" oninput="resizeTextarea(this); syncItemText(this.previousElementSibling)">${customValueEscaped}</textarea><span class="print-item-text"></span>
       <textarea class="addon-desc-input" placeholder="Optional short description">${descEscaped}</textarea>
     </td>
-    <td class="num"><input type="text" value="${freqEscaped}"></td>
+    <td class="num"><input type="text" list="addonQtyChoices" title="Type anything, or pick N/A" value="${freqEscaped}"></td>
     <td class="num"><input type="text" inputmode="decimal" class="addon-price-input" value="${price != null ? price : 0}" oninput="syncAddonPriceText(this)"><span class="addon-price-print print-item-text"></span></td>
     <td class="del"><button type="button" onclick="pushUndoSnapshot(); this.closest('tr').remove();">&times;</button></td>
   `;
@@ -3404,8 +3412,19 @@ function collectAddonRows(){
   return rows;
 }
 
+// The as-needed table's second column reads "Frequency" (e.g. As-Needed)
+// or "Quantity" (e.g. 2 fly lights) -- the owner's choice, per proposal.
+function onAddonColumnChange(){
+  const v = document.getElementById('addonColumnSelect').value === 'Quantity' ? 'Quantity' : 'Frequency';
+  document.getElementById('addonColumnSelect').value = v;
+  document.getElementById('addonColumnHeader').textContent = v;
+  document.getElementById('addonColumnLabel').style.display =
+    document.getElementById('addonModeSelect').value === 'table' ? '' : 'none';
+}
+
 function onAddonModeChange(){
   const mode = document.getElementById('addonModeSelect').value;
+  onAddonColumnChange();
   document.getElementById('addonTextWrap').style.display = mode === 'text' ? 'block' : 'none';
   document.getElementById('addonTableWrap').style.display = mode === 'table' ? 'block' : 'none';
   if (mode === 'table' && document.getElementById('addonTableBody').children.length === 0) {
@@ -3695,6 +3714,7 @@ function collectFormState(){
   state.warrantyLegalText = warrantyLegalLi ? sanitizeInlineHtml(warrantyLegalLi.innerHTML) : '';
   state.photos = photosArray.slice();
   state.addonMode = document.getElementById('addonModeSelect').value;
+  state.addonColumn = document.getElementById('addonColumnSelect').value;
   state.addonRows = collectAddonRows();
   state.discountsInitial = collectDiscountRows('initial');
   state.discountsRecurring = collectDiscountRows('recurring');
@@ -3830,6 +3850,8 @@ function applyFormState(state){
   togglePhotosSection(photosArray.length > 0);
 
   document.getElementById('addonModeSelect').value = state.addonMode || 'text';
+  document.getElementById('addonColumnSelect').value = state.addonColumn || 'Frequency';
+  onAddonColumnChange();
   document.getElementById('addonTableBody').innerHTML = '';
   (state.addonRows || []).forEach(r => addAddonRow(r.item, r.qty, r.price, r.description));
   document.getElementById('addonTextWrap').style.display = (state.addonMode === 'table') ? 'none' : 'block';
@@ -4493,6 +4515,8 @@ async function startNewProposal(){
   renderPhotoGrid();
   togglePhotosSection(false);
   document.getElementById('addonModeSelect').value = 'text';
+  document.getElementById('addonColumnSelect').value = 'Frequency';
+  onAddonColumnChange();
   document.getElementById('addonTableBody').innerHTML = '';
   document.getElementById('addonTextWrap').style.display = 'block';
   document.getElementById('addonTableWrap').style.display = 'none';
