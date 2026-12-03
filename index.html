@@ -467,19 +467,13 @@
   .plan-card.is-active{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-tint-strong);}
   .plan-card.is-selected{border-color:var(--accent-dark); box-shadow:0 0 0 3px var(--accent); background:var(--accent-tint);}
   .plan-card-name{font-size:12px; font-weight:700; letter-spacing:1.4px; text-transform:uppercase; color:var(--accent-dark); overflow-wrap:anywhere;}
-  .plan-card-section{display:flex; flex-direction:column;}
   .plan-card-total{
-    display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-top:auto; padding-top:8px;
-    border-top:2px solid var(--accent); font-size:13px; font-weight:700; color:var(--accent-dark); font-variant-numeric:tabular-nums;
+    display:flex; justify-content:space-between; align-items:baseline; gap:8px; padding-top:10px;
+    border-top:1px solid var(--line); font-size:13px; font-weight:600; color:var(--secondary); font-variant-numeric:tabular-nums;
   }
-  .plan-card-total span:last-child{font-size:16px; white-space:nowrap;}
-  .plan-card-section .plan-card-lines{margin-bottom:8px;}
-  .plan-card-lines{list-style:none; margin:0; padding:0; font-size:12px; color:var(--ink);}
-  .plan-card-lines li{display:flex; justify-content:space-between; gap:8px; padding:3px 0; border-bottom:1px dotted var(--line);}
-  .plan-card-lines li:last-child{border-bottom:none;}
-  .plan-card-lines li span:first-child{overflow-wrap:anywhere;}
-  .plan-card-lines li span:last-child{white-space:nowrap; font-variant-numeric:tabular-nums;}
-  .plan-card-lines li.plan-discount span{color:#B2472A;}
+  .plan-card-total span:last-child{font-size:19px; font-weight:700; color:var(--ink); white-space:nowrap;}
+  .plan-chosen-note{display:none; font-family:var(--sans); font-size:13px; color:var(--ink); margin:4px 0 0; text-align:center;}
+  body.signing-view.plan-chosen:not(.plan-final) .plan-chosen-note{display:block;}
   .plan-select-btn{
     display:none; font-family:var(--sans); font-size:13px; font-weight:700; background:var(--accent); color:#fff;
     border:none; border-radius:20px; padding:10px 14px; cursor:pointer;
@@ -503,17 +497,18 @@
   .plan-heading-suffix{font-weight:inherit;}
   body.signing-view #planEditorBar, body.editor-locked-signed #planEditorBar,
   body.signing-view .plan-editing-tag, body.editor-locked-signed .plan-editing-tag{display:none !important;}
-  /* The client chooses from the cards, so the pricing tables (which only
-     ever hold ONE plan) stay out of sight until there's a signed choice. */
-  body.signing-view.plans-on:not(.plan-final) #pricingInitialSection,
-  body.signing-view.plans-on:not(.plan-final) #recurringSection,
-  body.editor-locked-signed.plans-on:not(.plan-final) #pricingInitialSection,
-  body.editor-locked-signed.plans-on:not(.plan-final) #recurringSection,
+  /* The pricing tables only ever hold ONE plan, so a client sees them only
+     once they've chosen a plan -- they then show that plan's full breakdown
+     right under the cards (and switch if the client picks another). */
+  body.signing-view.plans-on:not(.plan-chosen) #pricingInitialSection,
+  body.signing-view.plans-on:not(.plan-chosen) #recurringSection,
+  body.editor-locked-signed.plans-on:not(.plan-chosen) #pricingInitialSection,
+  body.editor-locked-signed.plans-on:not(.plan-chosen) #recurringSection,
   body.plan-final #planOptionsSection{display:none !important;}
   @media print{
-    body.plans-on:not(.plan-final) #pricingInitialSection,
-    body.plans-on:not(.plan-final) #recurringSection,
-    #planEditorBar, .plan-editing-tag, .plan-select-btn{display:none !important;}
+    body.plans-on:not(.plan-chosen) #pricingInitialSection,
+    body.plans-on:not(.plan-chosen) #recurringSection,
+    #planEditorBar, .plan-editing-tag, .plan-select-btn, .plan-chosen-note{display:none !important;}
     .plan-print-check{display:block;}
     #planOptionsSection{break-inside:avoid; page-break-inside:avoid;}
     .plan-card{box-shadow:none !important;}
@@ -1812,6 +1807,7 @@ I certify that I am authorized to execute this agreement on behalf of the above 
     <h2>Choose Your Plan</h2>
     <p class="plan-options-intro">Choose the service plan that works best for you. Your choice is saved with your signature.</p>
     <div class="plan-cards" id="planCards"></div>
+    <p class="plan-chosen-note" id="planChosenNote"></p>
     <div class="plan-editor-bar" id="planEditorBar">
       <label>Plan name <input type="text" id="planNameInput" oninput="renameActivePlan(this.value)"></label>
       <button type="button" class="add-row-btn" onclick="addPlanOption()">+ Add plan</button>
@@ -3046,18 +3042,6 @@ function computePricingTotals(rows, discounts){
   return { lines, subtotal, discountLines, discount, total: Math.max(0, subtotal - discount) };
 }
 
-function planLinesHtml(rows, totals){
-  const items = (rows || []).map((r, j) => {
-    const qty = parseFloat(r.qty);
-    const name = (r.item || 'Item') + (qty && qty !== 1 ? ' × ' + r.qty : '');
-    return `<li><span>${escapeHtml(name)}</span><span>${formatMoney(totals.lines[j] || 0)}</span></li>`;
-  });
-  totals.discountLines.forEach(d => {
-    if (d.amount > 0) items.push(`<li class="plan-discount"><span>${escapeHtml(d.label)}</span><span>-${formatMoney(d.amount)}</span></li>`);
-  });
-  return items.length ? `<ul class="plan-card-lines">${items.join('')}</ul>` : '';
-}
-
 function renderPlanCards(){
   const container = document.getElementById('planCards');
   if (!plansEnabled()) { container.innerHTML = ''; return; }
@@ -3071,15 +3055,15 @@ function renderPlanCards(){
     const plan = (editing && i === activePlanIndex) ? planFromTables(stored) : stored;
     const ini = computePricingTotals(plan.pricingInitial, plan.discountsInitial);
     const rec = computePricingTotals(plan.pricingRecurring, plan.discountsRecurring);
-    // Same order as the pricing tables: each section's line items, then its
-    // total at the bottom. Both slots are always output (empty when hidden)
-    // so every card has the same rows and the totals line up across cards.
-    const section = (rows, totals, totalLabel) =>
-      `<div class="plan-card-section">${planLinesHtml(rows, totals)}` +
-      `<div class="plan-card-total"><span>${totalLabel}</span><span>${formatMoney(totals.total)}</span></div></div>`;
+    // Just the two prices -- the full breakdown is the pricing tables, shown
+    // below the cards for whichever plan is chosen (or being edited). Both
+    // slots are always output (empty when hidden) so every card has the
+    // same rows and the prices line up across cards.
+    const priceRow = (label, amount) =>
+      `<div class="plan-card-total"><span>${label}</span><span>${formatMoney(amount)}</span></div>`;
     const body =
-      (hideInitial ? '<div></div>' : section(plan.pricingInitial, ini, oneTime ? 'Total:' : 'Initial Visit:')) +
-      (oneTime ? '<div></div>' : section(plan.pricingRecurring, rec, 'Per Service:'));
+      (hideInitial ? '<div></div>' : priceRow(oneTime ? 'Total:' : 'Initial Visit:', ini.total)) +
+      (oneTime ? '<div></div>' : priceRow('Per Service:', rec.total));
     const isSelected = i === selIdx;
     const isActive = editing && i === activePlanIndex;
     return `<div class="plan-card${isActive ? ' is-active' : ''}${isSelected ? ' is-selected' : ''}" data-plan-index="${i}">
@@ -3105,6 +3089,11 @@ function renderPlanOptions(){
   const final = on && signedLocked && selIdx >= 0;
   document.body.classList.toggle('plans-on', on);
   document.body.classList.toggle('plan-final', final);
+  document.body.classList.toggle('plan-chosen', on && selIdx >= 0);
+  const chosenNote = document.getElementById('planChosenNote');
+  chosenNote.innerHTML = (on && selIdx >= 0)
+    ? 'The full pricing for the <b>' + escapeHtml(planOptions[selIdx].name || 'selected') + '</b> plan is shown below. Tap another plan to compare.'
+    : '';
   renderPlanCards();
   let suffix = '';
   if (on) {
