@@ -48,6 +48,34 @@ function net30Authority(stored, submission) {
   return out;
 }
 
+// Plan options: when a proposal offers several plans, the client must have
+// chosen one of them. Returns the chosen plan, null if none was offered, or
+// false if plans were offered but none (or an unknown one) was chosen.
+function chosenPlan(state) {
+  if (!state.planOptionsEnabled || !Array.isArray(state.planOptions) || !state.planOptions.length) return null;
+  const plan = state.planOptions.find(p => p && typeof p === 'object' && p.id === state.selectedPlanId);
+  return plan || false;
+}
+
+// Same math as the page's computePricingTotals(): line = qty x price, then
+// discounts ($ or % off the subtotal or one line).
+function pricingTotal(rows, discounts) {
+  const lines = (Array.isArray(rows) ? rows : []).map(r => (parseFloat(r && r.qty) || 0) * (parseFloat(r && r.price) || 0));
+  const subtotal = lines.reduce((a, b) => a + b, 0);
+  let discount = 0;
+  (Array.isArray(discounts) ? discounts : []).forEach(d => {
+    if (!d) return;
+    const value = parseFloat(d.value) || 0;
+    const base = (!d.target || d.target === 'subtotal') ? subtotal : (lines[parseInt(d.target, 10)] || 0);
+    discount += Math.max(0, d.type === 'percent' ? base * (value / 100) : value);
+  });
+  return Math.max(0, subtotal - discount);
+}
+
+function money(n) {
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
 function serviceHeaders(env) {
   return {
     apikey: env.SUPABASE_SERVICE_ROLE_KEY,
@@ -96,6 +124,8 @@ export async function onRequestPost({ request, env }) {
   }
   const id = body.id;
   if (!ID_PATTERN.test(id)) return json({ error: 'invalid id' }, 400);
+  const plan = chosenPlan(body.state);
+  if (plan === false) return json({ error: 'plan not selected' }, 400);
 
   const idxRes = await fetch(
     `${SUPABASE_URL}/rest/v1/kv_store?key=eq.proposal-index&select=value`,
@@ -131,6 +161,12 @@ export async function onRequestPost({ request, env }) {
   if (!saveRes.ok) return json({ error: 'save failed' }, 502);
 
   item.status = 'accepted';
+  if (plan) {
+    // Show which plan they picked (and its prices) on the owner's list.
+    item.selectedPlanName = String(plan.name || 'Selected').slice(0, 60);
+    item.initialTotal = body.state.hideInitialPricing ? '—' : money(pricingTotal(plan.pricingInitial, plan.discountsInitial));
+    item.recurringTotal = body.state.oneTimeJob ? '—' : money(pricingTotal(plan.pricingRecurring, plan.discountsRecurring));
+  }
   const idxSaveRes = await fetch(`${SUPABASE_URL}/rest/v1/kv_store`, {
     method: 'POST',
     headers: { ...serviceHeaders(env), 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' },

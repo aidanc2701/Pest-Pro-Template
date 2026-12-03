@@ -441,6 +441,75 @@
     .onetime-toggle{display:none !important;}
   }
 
+  /* ============== Plan options (client picks Monthly / Bi-Monthly / ...) ==============
+     Each card is a summary of one plan's pricing. The owner edits a plan by
+     clicking its card (the normal pricing tables below then show that
+     plan). The client sees only the cards, taps one to choose it, and once
+     they've signed only the chosen plan's pricing is shown. */
+  .plan-options-intro{font-family:var(--sans); font-size:13px; color:var(--secondary); margin:-6px 0 18px;}
+  .plan-cards{display:grid; grid-template-columns:repeat(var(--plan-cols, 3), minmax(0, 1fr)); gap:14px; font-family:var(--sans);}
+  @media screen and (max-width:640px){ .plan-cards{grid-template-columns:1fr;} }
+  .plan-card{
+    position:relative; border:1.5px solid var(--line); border-radius:10px; padding:18px 16px 16px; background:#fff;
+    display:flex; flex-direction:column; gap:10px; cursor:pointer; transition:border-color .15s ease, box-shadow .15s ease;
+    break-inside:avoid; page-break-inside:avoid;
+  }
+  .plan-card:hover{border-color:var(--accent);}
+  .plan-card.is-active{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-tint-strong);}
+  .plan-card.is-selected{border-color:var(--accent-dark); box-shadow:0 0 0 3px var(--accent); background:var(--accent-tint);}
+  .plan-card-name{font-size:12px; font-weight:700; letter-spacing:1.4px; text-transform:uppercase; color:var(--accent-dark); overflow-wrap:anywhere;}
+  .plan-card-price{font-size:24px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; line-height:1.1;}
+  .plan-card-price small{display:block; font-size:11.5px; font-weight:500; color:var(--secondary); margin-top:4px; letter-spacing:.2px;}
+  .plan-card-lines{list-style:none; margin:0; padding:0; font-size:12px; color:var(--ink);}
+  .plan-card-lines li{display:flex; justify-content:space-between; gap:8px; padding:3px 0; border-bottom:1px dotted var(--line);}
+  .plan-card-lines li:last-child{border-bottom:none;}
+  .plan-card-lines li span:first-child{overflow-wrap:anywhere;}
+  .plan-card-lines li span:last-child{white-space:nowrap; font-variant-numeric:tabular-nums;}
+  .plan-card-lines li.plan-discount span{color:#B2472A;}
+  .plan-card-initial{border-top:1px solid var(--line); padding-top:10px;}
+  .plan-card-initial-head{display:flex; justify-content:space-between; gap:8px; font-size:12.5px; font-weight:700; color:var(--accent-dark); margin-bottom:4px; font-variant-numeric:tabular-nums;}
+  .plan-card-spacer{flex:1 1 auto;}
+  .plan-select-btn{
+    display:none; font-family:var(--sans); font-size:13px; font-weight:700; background:var(--accent); color:#fff;
+    border:none; border-radius:20px; padding:10px 14px; cursor:pointer;
+  }
+  .plan-card.is-selected .plan-select-btn{background:var(--accent-dark);}
+  body.signing-view .plan-select-btn{display:block;}
+  .plan-editing-tag{
+    position:absolute; top:-10px; right:12px; background:var(--accent); color:#fff; font-size:10px; font-weight:700;
+    letter-spacing:.8px; text-transform:uppercase; padding:2px 9px; border-radius:10px;
+  }
+  .plan-print-check{display:none; font-size:12.5px; font-weight:600; color:var(--ink);}
+  .plan-editor-bar{
+    margin-top:16px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-family:var(--sans); font-size:12.5px;
+    padding:12px 14px; border:1px dashed var(--secondary); border-radius:8px; background:rgba(0,0,0,.015); color:var(--ink);
+  }
+  .plan-editor-bar label{display:flex; align-items:center; gap:8px; font-weight:600;}
+  .plan-editor-bar input{font:inherit; font-weight:500; padding:6px 8px; border:1px solid var(--line); border-radius:6px; width:190px; background:#fff;}
+  .plan-editor-bar .add-row-btn{margin-top:0;}
+  .plan-remove-btn{font:inherit; background:none; border:none; color:#B23A48; cursor:pointer; text-decoration:underline; padding:4px;}
+  .plan-editor-hint{flex-basis:100%; color:var(--secondary); font-size:12px;}
+  .plan-heading-suffix{font-weight:inherit;}
+  body.signing-view #planEditorBar, body.editor-locked-signed #planEditorBar,
+  body.signing-view .plan-editing-tag, body.editor-locked-signed .plan-editing-tag{display:none !important;}
+  /* The client chooses from the cards, so the pricing tables (which only
+     ever hold ONE plan) stay out of sight until there's a signed choice. */
+  body.signing-view.plans-on:not(.plan-final) #pricingInitialSection,
+  body.signing-view.plans-on:not(.plan-final) #recurringSection,
+  body.editor-locked-signed.plans-on:not(.plan-final) #pricingInitialSection,
+  body.editor-locked-signed.plans-on:not(.plan-final) #recurringSection,
+  body.plan-final #planOptionsSection{display:none !important;}
+  @media print{
+    body.plans-on:not(.plan-final) #pricingInitialSection,
+    body.plans-on:not(.plan-final) #recurringSection,
+    #planEditorBar, .plan-editing-tag, .plan-select-btn{display:none !important;}
+    .plan-print-check{display:block;}
+    #planOptionsSection{break-inside:avoid; page-break-inside:avoid;}
+    .plan-card{box-shadow:none !important;}
+    .plan-card.is-active:not(.is-selected){border-color:var(--line);}
+    .plan-card.is-selected{-webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  }
+
   .optional-toggle{
     display:flex; align-items:center; gap:7px; font-family:var(--sans); font-size:11.5px;
     color:var(--secondary); margin:0 0 10px; cursor:pointer; user-select:none;
@@ -571,6 +640,8 @@
   }
   .addon-desc-input:focus{outline:none; border-bottom:1px solid var(--accent);}
   .addon-desc-input::placeholder{color:var(--secondary); opacity:.55;}
+  /* A client's (or signed) copy shouldn't show "Optional short description" under every line. */
+  body.signing-view .addon-desc-input::placeholder, body.editor-locked-signed .addon-desc-input::placeholder{color:transparent;}
   @media print{
     .addon-mode-row{display:none !important;}
   }
@@ -1722,12 +1793,29 @@ I certify that I am authorized to execute this agreement on behalf of the above 
   </div>
 
   <label class="onetime-toggle">
+    <input type="checkbox" id="planOptionsCheckbox" onchange="togglePlanOptions()">
+    Offer plan options &mdash; let the client choose between plans (e.g. Monthly, Bi-Monthly, Quarterly)
+  </label>
+
+  <div class="section" id="planOptionsSection" style="display:none;">
+    <h2>Choose Your Plan</h2>
+    <p class="plan-options-intro">Choose the service plan that works best for you. Your choice is saved with your signature.</p>
+    <div class="plan-cards" id="planCards"></div>
+    <div class="plan-editor-bar" id="planEditorBar">
+      <label>Plan name <input type="text" id="planNameInput" oninput="renameActivePlan(this.value)"></label>
+      <button type="button" class="add-row-btn" onclick="addPlanOption()">+ Add plan</button>
+      <button type="button" class="plan-remove-btn" onclick="removeActivePlan()">Remove this plan</button>
+      <div class="plan-editor-hint">The Initial Visit and Recurring Service tables below are for the <b id="planEditingName"></b> plan. Click a different card to edit that plan.</div>
+    </div>
+  </div>
+
+  <label class="onetime-toggle">
     <input type="checkbox" id="hideInitialCheckbox" onchange="toggleInitialSection()">
     Hide the Initial Visit pricing section &mdash; this quote isn't split into initial and recurring
   </label>
 
   <div class="section" id="pricingInitialSection">
-    <h2>Pricing &mdash; Initial Visit</h2>
+    <h2>Pricing &mdash; Initial Visit<span class="plan-heading-suffix"></span></h2>
     <table class="pricing" id="pricingTableInitial">
       <thead>
         <tr>
@@ -1758,7 +1846,7 @@ I certify that I am authorized to execute this agreement on behalf of the above 
   </label>
 
   <div class="section" id="recurringSection">
-    <h2>Pricing &mdash; Recurring Service</h2>
+    <h2>Pricing &mdash; Recurring Service<span class="plan-heading-suffix"></span></h2>
     <table class="pricing" id="pricingTableRecurring">
       <thead>
         <tr>
@@ -1931,7 +2019,7 @@ async function sendSignatureNotificationEmail(state){
   if (!emailNotifyConfigured) return;
   try {
     await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
-      property_name: state.propName || '(unnamed property)',
+      property_name: (state.propName || '(unnamed property)') + (state.selectedPlanName ? ' — ' + state.selectedPlanName + ' plan' : ''),
       client_name: state.clientPrintName || '',
       print_name: state.clientPrintName || '',
       signed_date: state.clientDate || '',
@@ -2432,11 +2520,13 @@ brandSelect.addEventListener('change', ()=>{
 function toggleInitialSection(){
   const hide = document.getElementById('hideInitialCheckbox').checked;
   document.getElementById('pricingInitialSection').style.display = hide ? 'none' : '';
+  if (plansEnabled()) renderPlanCards();
 }
 
 function toggleRecurringSection(){
   const isOneTime = document.getElementById('oneTimeJobCheckbox').checked;
   document.getElementById('recurringSection').style.display = isOneTime ? 'none' : 'block';
+  if (plansEnabled()) renderPlanCards();
 }
 
 function toggleOptionalField(checkbox, contentId){
@@ -2794,6 +2884,7 @@ function recalc(kind){
   } else {
     summaryRow.style.display = 'none';
   }
+  if (plansEnabled() && planEditingMode()) renderPlanCards();
 }
 
 let discountRowId = 0;
@@ -2863,6 +2954,258 @@ function collectDiscountRows(kind){
   });
   return rows;
 }
+
+/* ============== Plan options ==============
+   Optional: several pricing plans in one proposal (Monthly / Bi-Monthly /
+   Quarterly by default) shown side by side as cards. Each plan carries its
+   OWN full pricing -- initial rows, recurring rows, discounts -- in the
+   same shape the pricing tables save. The tables only ever hold one plan
+   at a time (the "active" one): the owner clicks a card to edit that plan,
+   and syncActivePlanFromTables() folds edits back into planOptions before
+   anything switches or saves. state.pricingInitial / pricingRecurring etc.
+   always equal the active plan, so everything that reads them (and every
+   proposal saved before this existed) works unchanged.
+   The client must pick a plan before signing; their choice becomes the
+   active plan (so the signed record's tables ARE the chosen plan) and
+   selectedPlanId records it. `var`, not `let`: recalc() and the restore
+   path reach plansEnabled() before this part of the script has run. */
+var planOptions = [];
+var activePlanIndex = 0;
+var selectedPlanId = '';
+const DEFAULT_PLAN_NAMES = ['Monthly', 'Bi-Monthly', 'Quarterly'];
+
+function plansEnabled(){ return Array.isArray(planOptions) && planOptions.length > 0; }
+
+// True only in the owner's editable editor -- not a client's signing
+// link, not a signed (locked) proposal.
+function planEditingMode(){
+  return !document.body.classList.contains('signing-view') && !document.body.classList.contains('editor-locked-signed');
+}
+
+function newPlanId(){ return 'pl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+function selectedPlanIndex(){
+  if (!selectedPlanId) return -1;
+  return planOptions.findIndex(p => p.id === selectedPlanId);
+}
+
+function planFromTables(base){
+  return Object.assign({}, base, {
+    pricingInitial: collectRows('pricingBodyInitial'),
+    pricingRecurring: collectRows('pricingBodyRecurring'),
+    discountsInitial: collectDiscountRows('initial'),
+    discountsRecurring: collectDiscountRows('recurring')
+  });
+}
+
+function syncActivePlanFromTables(){
+  if (!plansEnabled() || !planEditingMode()) return;
+  const p = planOptions[activePlanIndex];
+  if (p) planOptions[activePlanIndex] = planFromTables(p);
+}
+
+function loadPlanIntoTables(plan){
+  if (!plan) return;
+  restoreRows('initial', plan.pricingInitial);
+  restoreRows('recurring', plan.pricingRecurring);
+  document.getElementById('discountRowsInitial').innerHTML = '';
+  document.getElementById('discountRowsRecurring').innerHTML = '';
+  (plan.discountsInitial || []).forEach(d => addDiscountRow('initial', d));
+  (plan.discountsRecurring || []).forEach(d => addDiscountRow('recurring', d));
+  recalc('initial');
+  recalc('recurring');
+  resizeAllTextareas();
+  if (!planEditingMode()) {
+    // Rows rebuilt after the page was locked come back editable -- lock them too.
+    document.querySelectorAll('#pricingInitialSection input, #pricingInitialSection textarea, #pricingInitialSection select, #recurringSection input, #recurringSection textarea, #recurringSection select')
+      .forEach(el => { el.disabled = true; });
+  }
+}
+
+// Same math as recalc(), but from saved rows instead of the live tables.
+function computePricingTotals(rows, discounts){
+  const lines = (rows || []).map(r => (parseFloat(r.qty) || 0) * (parseFloat(r.price) || 0));
+  const subtotal = lines.reduce((a, b) => a + b, 0);
+  const discountLines = (discounts || []).map(d => {
+    const value = parseFloat(d.value) || 0;
+    const base = (!d.target || d.target === 'subtotal') ? subtotal : (lines[parseInt(d.target, 10)] || 0);
+    return { label: d.label || 'Discount', amount: Math.max(0, d.type === 'percent' ? base * (value / 100) : value) };
+  });
+  const discount = discountLines.reduce((a, d) => a + d.amount, 0);
+  return { lines, subtotal, discountLines, discount, total: Math.max(0, subtotal - discount) };
+}
+
+function planLinesHtml(rows, totals){
+  const items = (rows || []).map((r, j) => {
+    const qty = parseFloat(r.qty);
+    const name = (r.item || 'Item') + (qty && qty !== 1 ? ' × ' + r.qty : '');
+    return `<li><span>${escapeHtml(name)}</span><span>${formatMoney(totals.lines[j] || 0)}</span></li>`;
+  });
+  totals.discountLines.forEach(d => {
+    if (d.amount > 0) items.push(`<li class="plan-discount"><span>${escapeHtml(d.label)}</span><span>-${formatMoney(d.amount)}</span></li>`);
+  });
+  return items.length ? `<ul class="plan-card-lines">${items.join('')}</ul>` : '';
+}
+
+function renderPlanCards(){
+  const container = document.getElementById('planCards');
+  if (!plansEnabled()) { container.innerHTML = ''; return; }
+  container.style.setProperty('--plan-cols', Math.min(planOptions.length, 4));
+  const editing = planEditingMode();
+  const hideInitial = document.getElementById('hideInitialCheckbox').checked;
+  const oneTime = document.getElementById('oneTimeJobCheckbox').checked;
+  const selIdx = selectedPlanIndex();
+  container.innerHTML = planOptions.map((stored, i) => {
+    // While editing, the active plan's card follows the tables live.
+    const plan = (editing && i === activePlanIndex) ? planFromTables(stored) : stored;
+    const ini = computePricingTotals(plan.pricingInitial, plan.discountsInitial);
+    const rec = computePricingTotals(plan.pricingRecurring, plan.discountsRecurring);
+    let body = '';
+    if (!oneTime) {
+      body += `<div class="plan-card-price">${formatMoney(rec.total)}<small>per service visit</small></div>` + planLinesHtml(plan.pricingRecurring, rec);
+      if (!hideInitial) {
+        body += `<div class="plan-card-initial"><div class="plan-card-initial-head"><span>Initial Visit</span><span>${formatMoney(ini.total)}</span></div>${planLinesHtml(plan.pricingInitial, ini)}</div>`;
+      }
+    } else if (!hideInitial) {
+      body += `<div class="plan-card-price">${formatMoney(ini.total)}<small>one-time service</small></div>` + planLinesHtml(plan.pricingInitial, ini);
+    }
+    const isSelected = i === selIdx;
+    const isActive = editing && i === activePlanIndex;
+    return `<div class="plan-card${isActive ? ' is-active' : ''}${isSelected ? ' is-selected' : ''}" data-plan-index="${i}">
+      ${isActive ? '<span class="plan-editing-tag">Editing</span>' : ''}
+      <div class="plan-card-name">${escapeHtml(plan.name || 'Plan ' + (i + 1))}</div>
+      ${body}
+      <div class="plan-card-spacer"></div>
+      <div class="plan-print-check">${isSelected ? '☑ Selected' : '☐ Choose this plan'}</div>
+      <button type="button" class="plan-select-btn">${isSelected ? 'Selected ✓' : 'Choose this plan'}</button>
+    </div>`;
+  }).join('');
+}
+
+// Shows/hides everything plan-related to match planOptions and the page's
+// current mode. Safe to call any time.
+function renderPlanOptions(){
+  const on = plansEnabled();
+  if (on && activePlanIndex >= planOptions.length) activePlanIndex = planOptions.length - 1;
+  document.getElementById('planOptionsCheckbox').checked = on;
+  document.getElementById('planOptionsSection').style.display = on ? '' : 'none';
+  const signedLocked = document.body.classList.contains('editor-locked-signed') ||
+    (document.body.classList.contains('signing-view') && signingAlreadyCompleted);
+  const selIdx = selectedPlanIndex();
+  const final = on && signedLocked && selIdx >= 0;
+  document.body.classList.toggle('plans-on', on);
+  document.body.classList.toggle('plan-final', final);
+  renderPlanCards();
+  let suffix = '';
+  if (on) {
+    const shown = planOptions[final ? selIdx : activePlanIndex];
+    const name = (shown && shown.name) || 'Plan';
+    suffix = ' (' + name + (/plan$/i.test(name.trim()) ? '' : ' Plan') + ')';
+    document.getElementById('planNameInput').value = shown ? (shown.name || '') : '';
+    document.getElementById('planEditingName').textContent = name;
+  }
+  document.querySelectorAll('.plan-heading-suffix').forEach(el => { el.textContent = suffix; });
+}
+
+async function togglePlanOptions(){
+  const cb = document.getElementById('planOptionsCheckbox');
+  if (cb.checked) {
+    pushUndoSnapshot();
+    const base = planFromTables({});
+    planOptions = DEFAULT_PLAN_NAMES.map(name => Object.assign(JSON.parse(JSON.stringify(base)), { id: newPlanId(), name }));
+    activePlanIndex = 0;
+    selectedPlanId = '';
+    renderPlanOptions();
+  } else {
+    syncActivePlanFromTables();
+    const keep = planOptions[activePlanIndex];
+    const ok = await showConfirm('Turn off plan options? Only the "' + ((keep && keep.name) || 'current') + '" plan\'s pricing (what\'s in the tables now) will be kept. The other plans will be removed.');
+    if (!ok) { cb.checked = true; return; }
+    pushUndoSnapshot();
+    planOptions = [];
+    activePlanIndex = 0;
+    selectedPlanId = '';
+    renderPlanOptions();
+  }
+  scheduleAutosave();
+}
+
+function switchActivePlan(i){
+  if (i === activePlanIndex || !planOptions[i]) return;
+  syncActivePlanFromTables();
+  activePlanIndex = i;
+  loadPlanIntoTables(planOptions[i]);
+  renderPlanOptions();
+}
+
+function addPlanOption(){
+  pushUndoSnapshot();
+  syncActivePlanFromTables();
+  const copy = JSON.parse(JSON.stringify(planOptions[activePlanIndex] || planFromTables({})));
+  copy.id = newPlanId();
+  copy.name = 'New Plan';
+  planOptions.push(copy);
+  activePlanIndex = planOptions.length - 1;
+  loadPlanIntoTables(copy);
+  renderPlanOptions();
+  const input = document.getElementById('planNameInput');
+  input.focus();
+  input.select();
+  scheduleAutosave();
+}
+
+async function removeActivePlan(){
+  if (planOptions.length <= 1) {
+    showAlert('This is the only plan left. To go back to a single price, uncheck "Offer plan options" instead.');
+    return;
+  }
+  const plan = planOptions[activePlanIndex];
+  const ok = await showConfirm('Remove the "' + (plan.name || 'this') + '" plan from this proposal?');
+  if (!ok) return;
+  pushUndoSnapshot();
+  planOptions.splice(activePlanIndex, 1);
+  activePlanIndex = Math.max(0, activePlanIndex - 1);
+  loadPlanIntoTables(planOptions[activePlanIndex]);
+  renderPlanOptions();
+  scheduleAutosave();
+}
+
+function renameActivePlan(name){
+  const plan = planOptions[activePlanIndex];
+  if (!plan) return;
+  plan.name = name;
+  const input = document.getElementById('planNameInput');
+  const pos = input.selectionStart;
+  renderPlanOptions();
+  input.value = name;
+  try { input.setSelectionRange(pos, pos); } catch (e) {}
+}
+
+// Client, on a signing link: choose a plan.
+function choosePlan(i){
+  if (signingAlreadyCompleted || !planOptions[i]) return;
+  selectedPlanId = planOptions[i].id;
+  activePlanIndex = i;
+  loadPlanIntoTables(planOptions[i]);
+  renderPlanOptions();
+  refreshSigningActionBar();
+}
+
+document.getElementById('planCards').addEventListener('click', (e) => {
+  const card = e.target.closest('.plan-card');
+  if (!card) return;
+  const i = parseInt(card.dataset.planIndex, 10);
+  if (document.body.classList.contains('signing-view')) choosePlan(i);
+  else if (planEditingMode()) switchActivePlan(i);
+});
+
+// Keep the active plan's card in step with typing in the pricing tables
+// (item names don't go through recalc()).
+['pricingInitialSection', 'recurringSection'].forEach(id => {
+  ['input', 'change'].forEach(evt => document.getElementById(id).addEventListener(evt, () => {
+    if (plansEnabled() && planEditingMode()) renderPlanCards();
+  }));
+});
 
 let addonRowId = 0;
 function syncAddonPriceText(input){
@@ -3247,6 +3590,13 @@ function collectFormState(){
   state.addonRows = collectAddonRows();
   state.discountsInitial = collectDiscountRows('initial');
   state.discountsRecurring = collectDiscountRows('recurring');
+  syncActivePlanFromTables();
+  state.planOptionsEnabled = plansEnabled();
+  state.planOptions = plansEnabled() ? JSON.parse(JSON.stringify(planOptions)) : [];
+  state.activePlanIndex = activePlanIndex;
+  const chosen = planOptions[selectedPlanIndex()];
+  state.selectedPlanId = chosen ? selectedPlanId : '';
+  state.selectedPlanName = chosen ? (chosen.name || '') : '';
   return state;
 }
 
@@ -3315,6 +3665,10 @@ function applyFormState(state){
     jobSelect2.dispatchEvent(new Event('change'));
   }
 
+  planOptions = (state.planOptionsEnabled && Array.isArray(state.planOptions)) ? JSON.parse(JSON.stringify(state.planOptions)) : [];
+  activePlanIndex = Math.min(Math.max(0, parseInt(state.activePlanIndex, 10) || 0), Math.max(0, planOptions.length - 1));
+  selectedPlanId = state.selectedPlanId || '';
+
   restoreRows('initial', state.pricingInitial);
   restoreRows('recurring', state.pricingRecurring);
 
@@ -3322,6 +3676,13 @@ function applyFormState(state){
   document.getElementById('discountRowsRecurring').innerHTML = '';
   (state.discountsInitial || []).forEach(d => addDiscountRow('initial', d));
   (state.discountsRecurring || []).forEach(d => addDiscountRow('recurring', d));
+
+  // A chosen plan IS what the tables should show (normally already true).
+  if (selectedPlanIndex() >= 0) {
+    activePlanIndex = selectedPlanIndex();
+    loadPlanIntoTables(planOptions[activePlanIndex]);
+  }
+  renderPlanOptions();
 
   document.querySelectorAll('#termsList .term-row').forEach(row => row.closest('li').remove());
   (state.additionalTerms || []).forEach(text => addTermRow(text));
@@ -3418,6 +3779,14 @@ function moneyLabel(kind){
     ? document.getElementById('hideInitialCheckbox').checked
     : document.getElementById('oneTimeJobCheckbox').checked;
   if (hidden) return '—';
+  if (plansEnabled()) {
+    syncActivePlanFromTables();
+    const totals = planOptions.map(p => kind === 'initial'
+      ? computePricingTotals(p.pricingInitial, p.discountsInitial).total
+      : computePricingTotals(p.pricingRecurring, p.discountsRecurring).total);
+    const min = Math.min(...totals), max = Math.max(...totals);
+    return min === max ? formatMoney(min) : formatMoney(min) + '–' + formatMoney(max);
+  }
   const el = document.getElementById(kind === 'initial' ? 'initialTotal' : 'recurringTotal');
   return el ? el.textContent : '$0.00';
 }
@@ -3462,6 +3831,7 @@ function lockEditorForSignedProposal(){
   lockSignaturePad('client');
   lockSignaturePad('rep');
   document.getElementById('signedLockBanner').style.display = 'flex';
+  renderPlanOptions();
 }
 
 function unlockEditorFromSignedProposal(){
@@ -3472,6 +3842,7 @@ function unlockEditorFromSignedProposal(){
   unlockSignaturePad('client');
   unlockSignaturePad('rep');
   document.getElementById('signedLockBanner').style.display = 'none';
+  renderPlanOptions();
 }
 
 async function duplicateSignedProposal(id){
@@ -3480,6 +3851,7 @@ async function duplicateSignedProposal(id){
     if (!result || !result.value) { showAlert('Could not load that proposal.'); return; }
     const state = JSON.parse(result.value);
     applyFormState(state);
+    selectedPlanId = '';
     clearUndoStack();
     unlockEditorFromSignedProposal();
     currentProposalId = null;
@@ -3557,7 +3929,8 @@ async function saveProposal(silent){
         jobType: state.jobType || '',
         savedAt: savedAt,
         initialTotal: moneyLabel('initial'),
-        recurringTotal: moneyLabel('recurring')
+        recurringTotal: moneyLabel('recurring'),
+        selectedPlanName: '' // set by the client's signature, never by an editor save
       });
       const updatedIndex = index.filter(item => item.id !== id);
       updatedIndex.unshift(updatedSummary);
@@ -3851,6 +4224,10 @@ async function enterSigningViewMode(id){
   signingAlreadyCompleted = !!(state.clientSigLine && state.clientSigLine.trim());
   document.body.classList.add('signing-view');
   lockForSigning();
+  renderPlanOptions();
+  if (plansEnabled() && !signingAlreadyCompleted) {
+    document.getElementById('signingBanner').innerHTML = 'You\'ve been sent this proposal to review. Choose a plan in the <strong>Choose Your Plan</strong> section, then scroll down to the <strong>Acceptance</strong> section at the bottom to sign electronically.';
+  }
   document.getElementById('signingBanner').style.display = 'block';
   document.getElementById('signingActionBar').style.display = 'flex';
   refreshSigningActionBar();
@@ -3889,15 +4266,25 @@ function refreshSigningActionBar(){
     lockSignaturePad('client');
     document.getElementById('clientPrintName').disabled = true;
   } else {
-    statusText.textContent = hasSignature
-      ? 'Ready to submit.'
-      : 'Draw your signature below, then submit.';
+    const chosen = planOptions[selectedPlanIndex()];
+    if (plansEnabled() && !chosen) {
+      statusText.textContent = 'Choose a plan above, then draw your signature below.';
+    } else {
+      statusText.textContent = (chosen ? 'Plan: ' + (chosen.name || 'selected') + '. ' : '') + (hasSignature
+        ? 'Ready to submit.'
+        : 'Draw your signature below, then submit.');
+    }
     btn.textContent = 'Submit Signature';
     btn.disabled = false;
   }
 }
 
 async function submitSignature(){
+  if (plansEnabled() && selectedPlanIndex() < 0) {
+    await showAlert('Please choose one of the plans in the "Choose Your Plan" section before signing.');
+    document.getElementById('planOptionsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
   const hasSignature = document.getElementById('clientSigLine').value.trim() !== '';
   if (!hasSignature) {
     showAlert('Please draw your signature in the box before submitting.');
@@ -3925,6 +4312,7 @@ async function submitSignature(){
     lockSignaturePad('client');
     document.getElementById('clientPrintName').disabled = true;
     document.getElementById('signingBanner').textContent = '✓ Thank you -- this proposal has been signed and accepted. A representative will reach out shortly to schedule your service.';
+    renderPlanOptions();
     refreshSigningActionBar();
   } catch (err) {
     console.error('Could not submit signature', err);
@@ -3976,6 +4364,10 @@ async function startNewProposal(){
   document.getElementById('jobType').selectedIndex = 0;
   document.getElementById('jobTypeCustomInput').value = '';
   updateJobTag();
+  planOptions = [];
+  activePlanIndex = 0;
+  selectedPlanId = '';
+  renderPlanOptions();
   document.getElementById('pricingBodyInitial').innerHTML = '';
   document.getElementById('pricingBodyRecurring').innerHTML = '';
   addRow('initial', "Initial Inspection");
@@ -4177,6 +4569,7 @@ async function renderSidebar(opts){
       </div>
       <div class="card-owner">Owner: ${owner}</div>
       ${isSigned ? '<div class="signed-lock-note">🔒 Locked from editing</div><button type="button" class="unsign-link">Not signed correctly? Move to Active</button>' : ''}
+      ${item.selectedPlanName ? '<div class="net30-signed-note">✓ Chose the ' + escapeHtml(item.selectedPlanName) + ' plan</div>' : ''}
       ${item.net30Signed ? '<div class="net30-signed-note">✓ NET 30 signed ' + fmtDate(item.net30SignedAt) + '</div>' : ''}
       ${actionsHtml}
       <div class="card-actions">
