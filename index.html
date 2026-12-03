@@ -494,6 +494,11 @@
   .plan-editor-bar .add-row-btn{margin-top:0;}
   .plan-remove-btn{font:inherit; background:none; border:none; color:#B23A48; cursor:pointer; text-decoration:underline; padding:4px;}
   .plan-editor-hint{flex-basis:100%; color:var(--secondary); font-size:12px;}
+  .plan-editor-bar label.plan-linked-toggle{font-weight:500;}
+  .plan-editor-bar label.plan-linked-toggle input{width:auto; padding:0;}
+  .plan-blank-warn{font-family:var(--sans); font-size:12px; font-weight:600; color:#9A5B00; background:#FFF4E0; border:1px solid #F0C46A; border-radius:6px; padding:4px 8px; text-align:center;}
+  body.signing-view .plan-blank-warn, body.editor-locked-signed .plan-blank-warn{display:none !important;}
+  body:not(.signing-view):not(.editor-locked-signed) .price-input:placeholder-shown{background:#FFF4E0; outline:1px solid #F0C46A;}
   .plan-heading-suffix{font-weight:inherit;}
   body.signing-view #planEditorBar, body.editor-locked-signed #planEditorBar,
   body.signing-view .plan-editing-tag, body.editor-locked-signed .plan-editing-tag{display:none !important;}
@@ -508,7 +513,7 @@
   @media print{
     body.plans-on:not(.plan-chosen) #pricingInitialSection,
     body.plans-on:not(.plan-chosen) #recurringSection,
-    #planEditorBar, .plan-editing-tag, .plan-select-btn, .plan-chosen-note{display:none !important;}
+    #planEditorBar, .plan-editing-tag, .plan-select-btn, .plan-chosen-note, .plan-blank-warn{display:none !important;}
     .plan-print-check{display:block;}
     #planOptionsSection{break-inside:avoid; page-break-inside:avoid;}
     .plan-card{box-shadow:none !important;}
@@ -1812,7 +1817,8 @@ I certify that I am authorized to execute this agreement on behalf of the above 
       <label>Plan name <input type="text" id="planNameInput" oninput="renameActivePlan(this.value)"></label>
       <button type="button" class="add-row-btn" onclick="addPlanOption()">+ Add plan</button>
       <button type="button" class="plan-remove-btn" onclick="removeActivePlan()">Remove this plan</button>
-      <div class="plan-editor-hint">The Initial Visit and Recurring Service tables below are for the <b id="planEditingName"></b> plan. Click a different card to edit that plan.</div>
+      <label class="plan-linked-toggle"><input type="checkbox" id="planItemsLinkedCheckbox" onchange="togglePlanItemsLinked()" checked> Same items on every plan (only prices differ)</label>
+      <div class="plan-editor-hint">The Initial Visit and Recurring Service tables below are for the <b id="planEditingName"></b> plan. Click a different card to edit that plan.<span id="planEditorHintLinked"> Items, quantities and descriptions you add or change here copy to every plan &mdash; prices and discounts stay separate for each plan.</span></div>
     </div>
   </div>
 
@@ -2789,6 +2795,9 @@ function addRow(kind, item, description){
   const tbody = document.getElementById(tbodyId);
   const tr = document.createElement('tr');
   tr.id = 'row-'+rowId;
+  // Stable id for this line, saved with the row, so linked plans can match
+  // "the same line" across plans even after it's renamed or moved.
+  tr.dataset.lineId = 'ln' + Date.now().toString(36) + rowId + Math.random().toString(36).slice(2, 5);
   tr.draggable = true;
   const isKnownItem = pricingItems.includes(item);
   const selectedOption = isKnownItem ? item : 'Other (custom)';
@@ -2802,7 +2811,7 @@ function addRow(kind, item, description){
       <textarea class="addon-desc-input" placeholder="Optional short description">${descEscaped}</textarea>
     </td>
     <td class="num"><input type="text" inputmode="decimal" value="1" oninput="recalc('${kind}')"></td>
-    <td class="num"><input type="text" inputmode="decimal" value="0" oninput="recalc('${kind}')"></td>
+    <td class="num"><input type="text" inputmode="decimal" value="0" placeholder="Price" class="price-input" oninput="recalc('${kind}')"></td>
     <td class="linetotal">$0.00</td>
     <td class="del"><button onclick="pushUndoSnapshot(); this.closest('tr').remove(); recalc('${kind}');">&times;</button></td>
   `;
@@ -2934,17 +2943,27 @@ function populateDiscountTargets(kind){
     const name = (select && select.value === 'Other (custom)')
       ? (customInput.value.trim() || 'Other (custom)')
       : (select ? select.value : ('Item ' + (i + 1)));
-    items.push({ index: i, name: name });
+    items.push({ index: i, name: name, lineId: tr.dataset.lineId || '' });
   });
   document.querySelectorAll('#'+containerId+' .discount-target').forEach(select => {
     const prevValue = select.value;
+    // If the targeted line was dragged to a new spot, follow it there.
+    // (dataset.idx differing from the value means the owner just picked a
+    // new target, which wins.)
+    const prevLine = select.dataset.idx === prevValue ? select.dataset.lineId : '';
     select.innerHTML = '<option value="subtotal">Whole subtotal</option>' +
       items.map(it => `<option value="${it.index}">${it.name}</option>`).join('');
-    if (prevValue && [...select.options].some(o => o.value === prevValue)) {
+    const moved = prevLine ? items.find(it => it.lineId === prevLine) : null;
+    if (moved) {
+      select.value = String(moved.index);
+    } else if (prevValue && [...select.options].some(o => o.value === prevValue)) {
       select.value = prevValue;
     } else {
       select.value = 'subtotal';
     }
+    const target = select.value === 'subtotal' ? null : items[parseInt(select.value, 10)];
+    select.dataset.idx = select.value;
+    select.dataset.lineId = target ? target.lineId : '';
   });
 }
 
@@ -2979,6 +2998,10 @@ function collectDiscountRows(kind){
 var planOptions = [];
 var activePlanIndex = 0;
 var selectedPlanId = '';
+// "Same items on every plan": the line items, quantities, descriptions and
+// order are shared by all plans; only each line's PRICE (and each plan's
+// discounts) differ. Edits to the plan being edited copy to the others.
+var planItemsLinked = true;
 const DEFAULT_PLAN_NAMES = ['Monthly', 'Bi-Monthly', 'Quarterly'];
 
 function plansEnabled(){ return Array.isArray(planOptions) && planOptions.length > 0; }
@@ -3008,7 +3031,84 @@ function planFromTables(base){
 function syncActivePlanFromTables(){
   if (!plansEnabled() || !planEditingMode()) return;
   const p = planOptions[activePlanIndex];
-  if (p) planOptions[activePlanIndex] = planFromTables(p);
+  if (!p) return;
+  planOptions[activePlanIndex] = planFromTables(p);
+  if (planItemsLinked) {
+    planOptions = planOptions.map((plan, i) => i === activePlanIndex ? plan : linkPlanToSource(planOptions[activePlanIndex], plan));
+  }
+}
+
+// Gives `plan` the source plan's lines (item, qty, description, order) while
+// keeping `plan`'s own price for each line it already had. A line new to
+// `plan` gets a blank price, for the owner to fill in.
+function linkPlanToSource(source, plan){
+  const out = Object.assign({}, plan);
+  [['pricingInitial', 'discountsInitial'], ['pricingRecurring', 'discountsRecurring']].forEach(([rowsKey, discKey]) => {
+    const oldRows = plan[rowsKey] || [];
+    const srcRows = source[rowsKey] || [];
+    const used = new Set();
+    const oldIndexFor = srcRows.map(() => -1);
+    // Pass 1: the same line (by id). Pass 2, for lines still unmatched (new
+    // lines, or plans that were set up separately): the same item in the
+    // same spot, then the first unused line with the same item.
+    srcRows.forEach((r, idx) => {
+      if (!r.lineId) return;
+      const j = oldRows.findIndex((o, k) => !used.has(k) && o.lineId === r.lineId);
+      if (j >= 0) { used.add(j); oldIndexFor[idx] = j; }
+    });
+    srcRows.forEach((r, idx) => {
+      if (oldIndexFor[idx] >= 0) return;
+      let j = (oldRows[idx] && !used.has(idx) && oldRows[idx].item === r.item) ? idx : -1;
+      if (j < 0) j = oldRows.findIndex((o, k) => !used.has(k) && o.item === r.item);
+      if (j >= 0) { used.add(j); oldIndexFor[idx] = j; }
+    });
+    out[rowsKey] = srcRows.map((r, idx) => {
+      const j = oldIndexFor[idx];
+      return Object.assign({}, r, { price: j >= 0 ? oldRows[j].price : '' });
+    });
+    // A discount aimed at one line keeps aiming at that same line.
+    out[discKey] = (plan[discKey] || []).map(d => {
+      if (!d.target || d.target === 'subtotal') return d;
+      const newIdx = oldIndexFor.indexOf(parseInt(d.target, 10));
+      return Object.assign({}, d, { target: newIdx >= 0 ? String(newIdx) : 'subtotal' });
+    });
+  });
+  return out;
+}
+
+function planLinesSignature(plan){
+  const sig = rows => (rows || []).map(r => [r.item, r.qty, r.description || ''].join('\u0001')).join('\u0002');
+  return sig(plan.pricingInitial) + '\u0003' + sig(plan.pricingRecurring);
+}
+function plansShareSameLines(plans){
+  return plans.every(p => planLinesSignature(p) === planLinesSignature(plans[0]));
+}
+
+function countBlankPrices(plan){
+  const hideInitial = document.getElementById('hideInitialCheckbox').checked;
+  const oneTime = document.getElementById('oneTimeJobCheckbox').checked;
+  const blank = rows => (rows || []).filter(r => String(r.price == null ? '' : r.price).trim() === '').length;
+  return (hideInitial ? 0 : blank(plan.pricingInitial)) + (oneTime ? 0 : blank(plan.pricingRecurring));
+}
+
+async function togglePlanItemsLinked(){
+  const cb = document.getElementById('planItemsLinkedCheckbox');
+  if (cb.checked) {
+    syncActivePlanFromTables();
+    if (!plansShareSameLines(planOptions)) {
+      const name = (planOptions[activePlanIndex] && planOptions[activePlanIndex].name) || 'this';
+      const ok = await showConfirm('Make every plan use the same items as the "' + name + '" plan? Each plan keeps its own prices for items it already has. Items a plan doesn\'t have yet are added with a blank price for you to fill in, and items that aren\'t in the "' + name + '" plan are removed from the others.');
+      if (!ok) { cb.checked = false; return; }
+    }
+    pushUndoSnapshot();
+    planItemsLinked = true;
+    syncActivePlanFromTables();
+  } else {
+    pushUndoSnapshot();
+    planItemsLinked = false;
+  }
+  renderPlanOptions();
+  scheduleAutosave();
 }
 
 function loadPlanIntoTables(plan){
@@ -3051,8 +3151,12 @@ function renderPlanCards(){
   const oneTime = document.getElementById('oneTimeJobCheckbox').checked;
   const selIdx = selectedPlanIndex();
   container.innerHTML = planOptions.map((stored, i) => {
-    // While editing, the active plan's card follows the tables live.
-    const plan = (editing && i === activePlanIndex) ? planFromTables(stored) : stored;
+    // While editing, the active plan's card follows the tables live -- and,
+    // with linked items, so do the other cards (same lines, own prices).
+    const live = editing ? planFromTables(planOptions[activePlanIndex] || {}) : null;
+    const plan = !editing ? stored
+      : (i === activePlanIndex ? live : (planItemsLinked ? linkPlanToSource(live, stored) : stored));
+    const blanks = editing ? countBlankPrices(plan) : 0;
     const ini = computePricingTotals(plan.pricingInitial, plan.discountsInitial);
     const rec = computePricingTotals(plan.pricingRecurring, plan.discountsRecurring);
     // Just the two prices -- the full breakdown is the pricing tables, shown
@@ -3070,6 +3174,7 @@ function renderPlanCards(){
       ${isActive ? '<span class="plan-editing-tag">Editing</span>' : ''}
       <div class="plan-card-name">${escapeHtml(plan.name || 'Plan ' + (i + 1))}</div>
       ${body}
+      ${blanks ? `<div class="plan-blank-warn">${blanks} item${blanks === 1 ? ' needs a price' : 's need prices'} &mdash; click to edit</div>` : ''}
       <div class="plan-print-check">${isSelected ? '☑ Selected' : '☐ Choose this plan'}</div>
       <button type="button" class="plan-select-btn">${isSelected ? 'Selected ✓' : 'Choose this plan'}</button>
     </div>`;
@@ -3101,6 +3206,8 @@ function renderPlanOptions(){
     const name = (shown && shown.name) || 'Plan';
     suffix = ' (' + name + (/plan$/i.test(name.trim()) ? '' : ' Plan') + ')';
     document.getElementById('planNameInput').value = shown ? (shown.name || '') : '';
+    document.getElementById('planItemsLinkedCheckbox').checked = planItemsLinked;
+    document.getElementById('planEditorHintLinked').style.display = planItemsLinked ? '' : 'none';
     document.getElementById('planEditingName').textContent = name;
   }
   document.querySelectorAll('.plan-heading-suffix').forEach(el => { el.textContent = suffix; });
@@ -3112,6 +3219,7 @@ async function togglePlanOptions(){
     pushUndoSnapshot();
     const base = planFromTables({});
     planOptions = DEFAULT_PLAN_NAMES.map(name => Object.assign(JSON.parse(JSON.stringify(base)), { id: newPlanId(), name }));
+    planItemsLinked = true;
     activePlanIndex = 0;
     selectedPlanId = '';
     renderPlanOptions();
@@ -3523,7 +3631,7 @@ function collectRows(tbodyId){
     const itemValue = (select.value === 'Other (custom)')
       ? (customInput.value.trim() || 'Other (custom)')
       : select.value;
-    rows.push({ item: itemValue, qty: inputs[0].value, price: inputs[1].value, description: descInput ? descInput.value : '' });
+    rows.push({ item: itemValue, qty: inputs[0].value, price: inputs[1].value, description: descInput ? descInput.value : '', lineId: tr.dataset.lineId || '' });
   });
   return rows;
 }
@@ -3535,9 +3643,10 @@ function restoreRows(kind, rows){
   (rows || []).forEach(r=>{
     addRow(kind, r.item, r.description);
     const tr = tbody.lastElementChild;
+    if (r.lineId) tr.dataset.lineId = r.lineId;
     const inputs = tr.querySelectorAll('td.num input');
     inputs[0].value = r.qty;
-    inputs[1].value = r.price;
+    inputs[1].value = r.price == null ? '' : r.price;
   });
   recalc(kind);
 }
@@ -3592,6 +3701,7 @@ function collectFormState(){
   syncActivePlanFromTables();
   state.planOptionsEnabled = plansEnabled();
   state.planOptions = plansEnabled() ? JSON.parse(JSON.stringify(planOptions)) : [];
+  state.planItemsLinked = planItemsLinked;
   state.activePlanIndex = activePlanIndex;
   const chosen = planOptions[selectedPlanIndex()];
   state.selectedPlanId = chosen ? selectedPlanId : '';
@@ -3667,6 +3777,9 @@ function applyFormState(state){
   planOptions = (state.planOptionsEnabled && Array.isArray(state.planOptions)) ? JSON.parse(JSON.stringify(state.planOptions)) : [];
   activePlanIndex = Math.min(Math.max(0, parseInt(state.activePlanIndex, 10) || 0), Math.max(0, planOptions.length - 1));
   selectedPlanId = state.selectedPlanId || '';
+  // Proposals saved before this switch existed: linked only if their plans
+  // already have identical lines, so nobody's separate plans get merged.
+  planItemsLinked = (typeof state.planItemsLinked === 'boolean') ? state.planItemsLinked : plansShareSameLines(planOptions);
 
   restoreRows('initial', state.pricingInitial);
   restoreRows('recurring', state.pricingRecurring);
