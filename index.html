@@ -104,6 +104,12 @@
   .toolbar button:disabled{opacity:.45; cursor:default; pointer-events:none;}
   .toolbar button.active{background:#fff; color:var(--accent-dark); box-shadow:inset 0 0 0 2px var(--accent-dark), inset 0 2px 5px rgba(0,0,0,.25);}
   .toolbar .spacer{flex:1; min-width:12px;}
+  /* Proposals | Customers: two separate areas. In Customers, everything
+     that only makes sense while editing a proposal steps out of the way. */
+  .toolbar button.app-tab{background:transparent; color:#fff; box-shadow:inset 0 0 0 1px rgba(255,255,255,.45); font-size:13.5px;}
+  .toolbar button.app-tab.active{background:#fff; color:var(--accent-dark); box-shadow:none;}
+  #callsTodayBadge{background:#B2472A; color:#fff; border-radius:10px; padding:1px 8px; font-size:11px; font-weight:800; margin-left:2px;}
+  body.customers-mode .toolbar-row-meta, body.customers-mode .toolbar .proposal-only{display:none !important;}
   .btn-icon{width:15px; height:15px; flex-shrink:0;}
   /* Save is the one action that matters most -- give it real visual
      weight instead of blending into a row of identical white pills. */
@@ -948,7 +954,7 @@
   }
   @media print{
     #sidebarOverlay, #proposalSidebar, #toggleSidebarBtn, #saveProposalBtn, #modalOverlay,
-    #customersView, #customerModalOverlay, #toggleCustomersBtn{display:none !important;}
+    #customersView, #customerModalOverlay, .app-tabs{display:none !important;}
   }
 
   /* ============== Customer pipeline (CRM) ============== */
@@ -1046,6 +1052,18 @@
   .crm-chip-btn:hover{border-color:var(--accent); background:var(--accent-tint);}
   .crm-chip-clear{color:var(--secondary);}
   .crm-card-actions{display:flex; gap:6px; flex-wrap:wrap; margin-top:12px;}
+  .crm-header-actions{display:flex; align-items:center; gap:14px; flex-wrap:wrap;}
+  .crm-plan{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:11px; font-family:var(--sans); font-size:12px;}
+  .crm-plan-label{font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.3px; color:var(--secondary); width:100%;}
+  .crm-plan-step{border:1px solid var(--line); border-radius:10px; padding:2px 9px; font-weight:600; color:var(--secondary); background:#fff; white-space:nowrap;}
+  .crm-plan-step.done{background:#E4F3E6; color:#2E7D42; border-color:transparent;}
+  .crm-plan-step.due{background:#B2472A; color:#fff; border-color:transparent;}
+  .crm-plan-status{color:var(--secondary); font-style:italic;}
+  .crm-plan .crm-link-btn{font-size:12px;}
+  #customerPlanBox .crm-plan{margin-top:0;}
+  .crm-due-item{display:inline-flex; align-items:center; gap:4px;}
+  .crm-due-call{font-family:var(--sans); font-size:12px; font-weight:700; color:#8A3A24; text-decoration:none; padding:3px 8px; border-radius:12px; background:#fff; border:1px solid #E7B8A9;}
+  .crm-due-call:hover{background:#8A3A24; color:#fff;}
   .crm-action-btn{
     font-family:var(--sans); font-size:12px; font-weight:600; cursor:pointer; color:var(--ink);
     background:#fff; border:1px solid var(--line); border-radius:14px; padding:5px 12px;
@@ -1351,7 +1369,11 @@
     </label>
   </div>
   <div class="toolbar-row toolbar-row-actions">
-    <div class="toolbar-group">
+    <div class="toolbar-group app-tabs">
+      <button type="button" id="tabProposalsBtn" class="app-tab active" onclick="toggleCustomersView(false)">📄 Proposals</button>
+      <button type="button" id="tabCustomersBtn" class="app-tab" onclick="toggleCustomersView(true)">👥 Customers <span id="callsTodayBadge" style="display:none;"></span></button>
+    </div>
+    <div class="toolbar-group proposal-only">
       <button id="saveProposalBtn" onclick="saveProposal()">
         <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
         Save This Proposal
@@ -1365,7 +1387,7 @@
         Print
       </button>
     </div>
-    <div class="toolbar-group">
+    <div class="toolbar-group proposal-only">
       <button id="toggleSidebarBtn" onclick="toggleSidebar()">
         <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
         Saved Proposals <span id="savedCountBadge"></span>
@@ -1373,10 +1395,6 @@
       <button onclick="startNewProposal()">
         <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         New
-      </button>
-      <button id="toggleCustomersBtn" onclick="toggleCustomersView()">
-        <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        Customers
       </button>
     </div>
     <div class="spacer"></div>
@@ -1582,7 +1600,10 @@ I certify that I am authorized to execute this agreement on behalf of the above 
       <h2>Customer Pipeline</h2>
       <div class="crm-sub">Shared with your whole team</div>
     </div>
-    <button class="add-row-btn" onclick="addCustomer()">+ New Customer</button>
+    <div class="crm-header-actions">
+      <button type="button" class="crm-link-btn" onclick="editCallSchedule()">⚙ Call reminder days</button>
+      <button class="add-row-btn" onclick="addCustomer()">+ New Customer</button>
+    </div>
   </div>
   <div id="crmDueBanner" class="crm-due-banner" style="display:none;"></div>
   <div class="crm-search">
@@ -1612,6 +1633,7 @@ I certify that I am authorized to execute this agreement on behalf of the above 
           </select>
         </label>
         <div id="customerSummaryTiles" class="crm-stat-tiles"></div>
+        <div id="customerPlanBox"></div>
         <div class="crm-next-box">
           <div class="crm-section-title">Next follow-up</div>
           <div class="crm-next-row">
@@ -2016,6 +2038,7 @@ async function handleSignIn(){
   }
   document.body.classList.remove('auth-locked');
   await renderSidebar();
+  updateCallsBadge();
 }
 
 async function handleSignOut(){
@@ -5164,6 +5187,7 @@ async function loadCustomerRecord(id){
 // and the scheduled next follow-up.
 function summarizeCustomer(record){
   const s = followUpStats(record);
+  const planNext = (record.followPlan && record.followPlan.status === 'active') ? planNextStep(record.followPlan) : null;
   return {
     id: record.id,
     name: record.name,
@@ -5179,6 +5203,10 @@ function summarizeCustomer(record){
     lastFollowUpMethod: s.latest ? s.latest.method : null,
     lastFollowUpReached: s.latest ? s.latest.reached : null,
     nextFollowUpDate: record.nextFollowUpDate || null,
+    planStatus: record.followPlan ? record.followPlan.status : null,
+    planNextDay: planNext ? planNext.day : null,
+    planNextDate: planNext ? planNext.date : null,
+    planNextFinal: planNext ? planNext.final : false,
     proposalSentAt: record.proposalSentAt || null,
     privateNoteCount: (record.privateNotes || []).length,
     updatedAt: record.updatedAt || record.createdAt || new Date().toISOString()
@@ -5255,9 +5283,16 @@ async function logProposalSentToCrm(item){
     if (!summary) return;
     const rec = await loadCustomerRecord(summary.id);
     if (!rec) return;
+    const firstSend = !(rec.loggedProposalIds || []).includes(item.id);
     if (applyProposalSendsToRecord(rec, [item])) {
+      // A newly sent proposal starts (or restarts) the call plan.
+      if (firstSend && !CRM_SETTLED_STAGES.includes(remapLegacyStage(rec.stage))) {
+        await loadCrmSettings();
+        startFollowPlan(rec, localDateStr(new Date(item.sentAt || Date.now())), item.id);
+      }
       rec.updatedAt = new Date().toISOString();
       await saveCustomerRecord(rec);
+      updateCallsBadge();
     }
   } catch (err) {
     console.error('Could not log proposal send to CRM', err);
@@ -5339,6 +5374,14 @@ function crmAttentionInfo(c){
   const nextDays = daysUntil(c.nextFollowUpDate);
   if (nextDays !== null) {
     if (nextDays > 0) return null;
+    if (c.planStatus === 'active' && c.planNextDate && c.planNextDate === c.nextFollowUpDate) {
+      const step = 'Day ' + c.planNextDay + (c.planNextFinal ? ' final call' : ' call');
+      return {
+        kind: 'due', urgency: nextDays - 10000,
+        label: nextDays === 0 ? '📞 ' + step + ' — due today' : '📞 ' + step + ' — overdue by ' + (-nextDays) + (nextDays === -1 ? ' day' : ' days'),
+        short: nextDays === 0 ? step : step + ' · overdue ' + (-nextDays) + 'd'
+      };
+    }
     return {
       kind: 'due', urgency: nextDays - 10000,
       label: nextDays === 0 ? 'Follow-up due today' : 'Follow-up overdue by ' + (-nextDays) + (nextDays === -1 ? ' day' : ' days'),
@@ -5398,6 +5441,10 @@ async function toggleCustomersView(force){
   view.style.display = shouldOpen ? 'block' : 'none';
   document.querySelector('.sheet').style.display = shouldOpen ? 'none' : '';
   document.getElementById('controlsPanel').style.display = shouldOpen ? 'none' : '';
+  document.body.classList.toggle('customers-mode', shouldOpen);
+  document.getElementById('tabProposalsBtn').classList.toggle('active', !shouldOpen);
+  document.getElementById('tabCustomersBtn').classList.toggle('active', shouldOpen);
+  window.scrollTo(0, 0);
   if (shouldOpen) {
     toggleSidebar(false);
     await renderCustomers();
@@ -5405,6 +5452,7 @@ async function toggleCustomersView(force){
 }
 
 async function renderCustomers(){
+  await loadCrmSettings();
   crmIndexCache = await ensureCrmMigrated();
   await rebuildCrmIndexIfStale();
   await syncCrmWithSignedProposals();
@@ -5413,6 +5461,7 @@ async function renderCustomers(){
   }
   renderCrmTabs();
   renderCrmDueBanner();
+  updateCallsBadge();
   await renderCrmList();
 }
 
@@ -5422,6 +5471,7 @@ async function refreshCrmBoard(){
   crmIndexCache = (await getCustomerIndex()) || [];
   renderCrmTabs();
   renderCrmDueBanner();
+  updateCallsBadge();
   await renderCrmList();
 }
 
@@ -5434,9 +5484,11 @@ function renderCrmDueBanner(){
   if (!needing.length) { banner.style.display = 'none'; banner.innerHTML = ''; return; }
   banner.style.display = 'flex';
   const MAX_CHIPS = 6;
-  const chips = needing.slice(0, MAX_CHIPS).map(x =>
-    `<button type="button" class="crm-due-chip" data-id="${escapeAttr(x.c.id)}">${escapeHtml(x.c.name || '(untitled)')} <span class="crm-due-chip-note">· ${escapeHtml(x.a.short)}</span></button>`
-  ).join('');
+  const chips = needing.slice(0, MAX_CHIPS).map(x => {
+    const tel = (x.c.phone || '').replace(/[^0-9+]/g, '');
+    return `<span class="crm-due-item"><button type="button" class="crm-due-chip" data-id="${escapeAttr(x.c.id)}">${escapeHtml(x.c.name || '(untitled)')} <span class="crm-due-chip-note">· ${escapeHtml(x.a.short)}</span></button>`
+      + (tel ? `<a class="crm-due-call" href="tel:${escapeAttr(tel)}" title="Call ${escapeAttr(x.c.phone)}">📞 Call</a>` : '') + '</span>';
+  }).join('');
   const more = needing.length > MAX_CHIPS ? `<span class="crm-due-more">+${needing.length - MAX_CHIPS} more</span>` : '';
   const viewAll = crmActiveStage !== CRM_ATTENTION_TAB.id
     ? '<button type="button" class="crm-due-viewall">View all →</button>' : '';
@@ -5714,6 +5766,7 @@ function renderCrmCard(c, record, showStage){
         <div class="crm-card-contact">${crmContactHtml(record)}</div>
         <div class="crm-stats">${crmStatsChipsHtml(record)}</div>
         ${extra}
+        ${crmPlanHtml(record)}
         ${stage === 'lost' ? '' : crmNextRowHtml(record)}
         ${quickLog}
       </div>
@@ -5772,6 +5825,7 @@ async function renderCrmList(){
       const action = actionEl.dataset.action;
       if (action === 'next-chip') await setNextFollowUp(id, addDaysStr(Number(actionEl.dataset.days)));
       else if (action === 'next-clear') await setNextFollowUp(id, null);
+      else if (action.startsWith('plan-')) await followPlanAction(id, action);
       else if (action === 'quick-noanswer') await quickLogFollowUp(id, 'call', 'no');
       else if (action === 'quick-voicemail') await quickLogFollowUp(id, 'voicemail', 'no');
       else if (action === 'log-contact') { await openCustomerModal(id); document.getElementById('newFollowUpNote').focus(); }
@@ -5858,6 +5912,157 @@ async function addCustomer(){
   openCustomerModal(customer.id);
 }
 
+/* ---------- follow-up plan ----------
+   Sending a proposal starts a call plan for that customer: a call reminder
+   on each of crmCallDays (default day 1, 4 and 10 after sending). The plan
+   drives the customer's ordinary nextFollowUpDate, so Needs Attention, the
+   due banner and the morning email all just work. Logging "didn't reach"
+   checks off every call that's come due and schedules the next; "reached
+   them" pauses the plan; after the last call a Lead moves to Haven't Heard
+   Back. Signing / Active / Lost ends it. Each plan keeps the days it was
+   started with, so changing the setting only affects new plans. */
+const CRM_SETTINGS_KEY = 'crm-settings';
+const DEFAULT_CALL_DAYS = [1, 4, 10];
+let crmCallDays = DEFAULT_CALL_DAYS.slice();
+
+async function loadCrmSettings(){
+  try {
+    const r = await dbStorage.get(CRM_SETTINGS_KEY, true);
+    const st = r && r.value ? JSON.parse(r.value) : null;
+    if (st && Array.isArray(st.callDays) && st.callDays.length) crmCallDays = st.callDays;
+  } catch (err) { /* keep defaults */ }
+}
+
+async function editCallSchedule(){
+  await loadCrmSettings();
+  const answer = await showPrompt('Call reminders after a proposal is sent — which days? (numbers separated by commas)', crmCallDays.join(', '));
+  if (answer === null) return;
+  const days = Array.from(new Set(String(answer).split(/[^0-9]+/).map(Number).filter(n => n >= 1 && n <= 90))).sort((a, b) => a - b);
+  if (!days.length) { showAlert('Please enter at least one day, like: 1, 4, 10'); return; }
+  try {
+    const r = await dbStorage.get(CRM_SETTINGS_KEY, true);
+    const st = (r && r.value) ? JSON.parse(r.value) : {};
+    st.callDays = days;
+    await dbStorage.set(CRM_SETTINGS_KEY, JSON.stringify(st), true);
+    crmCallDays = days;
+    showAlert('Saved. Proposals you send from now on get call reminders on day ' + days.join(', ') + '. Plans already running keep their days.');
+  } catch (err) {
+    showAlert('Could not save that. Check your connection and try again.');
+  }
+}
+
+// A call that would land on a Saturday or Sunday moves to Monday.
+function callDateFor(startStr, day){
+  const [y, m, d] = startStr.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + day);
+  if (dt.getDay() === 6) dt.setDate(dt.getDate() + 2);
+  else if (dt.getDay() === 0) dt.setDate(dt.getDate() + 1);
+  return localDateStr(dt);
+}
+
+function planSteps(plan){
+  const days = plan.days || [];
+  return days.map((day, i) => ({
+    day: day, date: callDateFor(plan.start, day),
+    done: (plan.done || []).includes(day), final: i === days.length - 1
+  }));
+}
+function planNextStep(plan){ return planSteps(plan).find(s => !s.done) || null; }
+
+function followPlanIsLive(record){
+  return !!(record.followPlan && record.followPlan.status === 'active' && !CRM_SETTLED_STAGES.includes(remapLegacyStage(record.stage)));
+}
+
+function startFollowPlan(record, startDate, proposalId){
+  record.followPlan = {
+    start: startDate || localDateStr(),
+    days: crmCallDays.slice().sort((a, b) => a - b),
+    done: [], status: 'active', proposalId: proposalId || ''
+  };
+  const next = planNextStep(record.followPlan);
+  if (next) record.nextFollowUpDate = next.date;
+}
+
+// A call that didn't reach them: check off every call that has come due
+// and schedule the next one. After the last call, the plan is finished.
+function advanceFollowPlanAfterMiss(record){
+  const plan = record.followPlan;
+  const today = localDateStr();
+  if (!plan.done) plan.done = [];
+  planSteps(plan).forEach(st => { if (!st.done && st.date <= today) plan.done.push(st.day); });
+  const next = planNextStep(plan);
+  if (next) { record.nextFollowUpDate = next.date; return { nextDate: next.date }; }
+  plan.status = 'finished';
+  plan.finishedAt = today;
+  record.nextFollowUpDate = null;
+  if (remapLegacyStage(record.stage) === 'lead') record.stage = 'havent_heard_back';
+  return { finished: true };
+}
+
+// Reached them (or paused by hand): stop the automatic call reminders and
+// drop the reminder date the plan had set, so it doesn't nag.
+function pauseFollowPlan(record){
+  const plan = record.followPlan;
+  if (!plan) return;
+  plan.status = 'paused';
+  plan.pausedAt = localDateStr();
+  if (record.nextFollowUpDate && planSteps(plan).some(st => st.date === record.nextFollowUpDate)) record.nextFollowUpDate = null;
+}
+
+function crmPlanHtml(record){
+  const stage = remapLegacyStage(record.stage);
+  if (CRM_SETTLED_STAGES.includes(stage)) return '';
+  const plan = record.followPlan;
+  if (!plan) {
+    return `<div class="crm-plan"><span class="crm-plan-label">Call plan</span>`
+      + `<span class="crm-plan-status">Starts when a proposal is marked Sent.</span>`
+      + `<button type="button" class="crm-link-btn" data-action="plan-start">Start now (calls on day ${crmCallDays.join(', ')})</button></div>`;
+  }
+  const today = localDateStr();
+  const live = plan.status === 'active';
+  const next = live ? planNextStep(plan) : null;
+  const steps = planSteps(plan).map(st => {
+    let cls = '', tail = '';
+    if (st.done) { cls = ' done'; tail = ' ✓'; }
+    else if (next && st.day === next.day && st.date <= today) { cls = ' due'; tail = st.date === today ? ' · today' : ' · overdue'; }
+    else tail = ' · ' + fmtWeekdayDate(st.date);
+    return `<span class="crm-plan-step${cls}">📞 Day ${st.day}${tail}</span>`;
+  }).join('');
+  let status = '', btn = '';
+  if (live) btn = '<button type="button" class="crm-link-btn" data-action="plan-pause">Pause</button>';
+  else if (plan.status === 'paused') { status = '<span class="crm-plan-status">Paused' + (plan.pausedAt ? ' ' + fmtWeekdayDate(plan.pausedAt) : '') + '</span>'; btn = '<button type="button" class="crm-link-btn" data-action="plan-restart">Restart from today</button>'; }
+  else { status = '<span class="crm-plan-status">Finished — no answer after ' + (plan.days || []).length + ' calls</span>'; btn = '<button type="button" class="crm-link-btn" data-action="plan-restart">Restart from today</button>'; }
+  return `<div class="crm-plan"><span class="crm-plan-label">Call plan · started ${fmtWeekdayDate(plan.start)}</span>${steps}${status}${btn}</div>`;
+}
+
+async function followPlanAction(id, action){
+  const rec = await loadCustomerRecord(id);
+  if (!rec) return;
+  if (action === 'plan-start' || action === 'plan-restart') {
+    await loadCrmSettings();
+    startFollowPlan(rec, localDateStr(), rec.followPlan ? rec.followPlan.proposalId : '');
+  } else if (action === 'plan-pause') {
+    pauseFollowPlan(rec);
+  } else return;
+  rec.updatedAt = new Date().toISOString();
+  await saveCustomerRecord(rec);
+  if (openCustomerId === id) refreshCustomerModalPanels(rec);
+  else await refreshCrmBoard();
+  updateCallsBadge();
+}
+
+// The red number on the Customers tab: follow-ups due today or overdue.
+async function updateCallsBadge(){
+  const badge = document.getElementById('callsTodayBadge');
+  if (!badge) return;
+  let list = crmIndexCache;
+  if (!list || !list.length) list = (await getCustomerIndex()) || [];
+  const due = list.filter(c => { const a = crmAttentionInfo(c); return a && a.kind === 'due'; }).length;
+  badge.textContent = due;
+  badge.style.display = due ? '' : 'none';
+  badge.title = due + ' follow-up' + (due === 1 ? '' : 's') + ' due today';
+}
+
 /* ---------- next follow-up + quick logging (shared by board and modal) ---------- */
 
 async function setNextFollowUp(id, dateStr){
@@ -5892,7 +6097,7 @@ async function quickLogFollowUp(id, method, reached){
     ensureFollowUpIds(customer);
     if (!customer.followUps) customer.followUps = [];
     customer.followUps.unshift({ id: newFollowUpId(), date: localDateStr(), method: method, reached: reached, note: '' });
-    if (reached === 'no') autoScheduleAfterMiss(customer);
+    if (reached === 'no') { if (followPlanIsLive(customer)) advanceFollowPlanAfterMiss(customer); else autoScheduleAfterMiss(customer); }
     customer.updatedAt = new Date().toISOString();
     await saveCustomerRecord(customer);
     await refreshCrmBoard();
@@ -6002,6 +6207,7 @@ function refreshNextFollowUpControls(customer){
 // Everything in the modal that reflects the customer's log/schedule.
 function refreshCustomerModalPanels(customer){
   renderCustomerSummary(customer);
+  document.getElementById('customerPlanBox').innerHTML = crmPlanHtml(customer);
   refreshNextFollowUpControls(customer);
   renderFollowUpList(customer);
   renderPrivateNotes(customer);
@@ -6243,6 +6449,7 @@ async function saveCustomerModalFields(){
   refreshSignedChecklist(customer);
   refreshLostReasonSection(customer);
   renderCustomerSummary(customer);
+  document.getElementById('customerPlanBox').innerHTML = crmPlanHtml(customer);
 }
 
 document.getElementById('customerNameInput').addEventListener('change', saveCustomerModalFields);
@@ -6257,6 +6464,10 @@ document.getElementById('customerLostReasonNote').addEventListener('change', sav
 // never depends on having something to write.
 document.getElementById('customerNextFollowUpDate').addEventListener('change', (e) => {
   if (openCustomerId) setNextFollowUp(openCustomerId, e.target.value || null);
+});
+document.getElementById('customerPlanBox').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action]');
+  if (btn && openCustomerId) followPlanAction(openCustomerId, btn.dataset.action);
 });
 document.getElementById('customerNextClearBtn').addEventListener('click', () => {
   if (openCustomerId) setNextFollowUp(openCustomerId, null);
@@ -6291,14 +6502,27 @@ async function commitDraftFollowUp(reached){
     reached: explicit ? reached : '',
     note: noteVal
   });
-  const autoDate = reached === 'no' ? autoScheduleAfterMiss(customer) : null;
+  const planLive = followPlanIsLive(customer);
+  let autoDate = null, planMsg = '';
+  if (reached === 'no') {
+    if (planLive) {
+      const r = advanceFollowPlanAfterMiss(customer);
+      planMsg = r.finished
+        ? 'Logged. That was the last call in the follow-up plan' + (remapLegacyStage(customer.stage) === 'havent_heard_back' ? ' — moved to Haven\'t Heard Back.' : '.')
+        : 'Logged. Next call in the plan: ' + fmtWeekdayDate(r.nextDate) + '.';
+    } else autoDate = autoScheduleAfterMiss(customer);
+  } else if (reached === 'yes' && planLive) {
+    pauseFollowPlan(customer);
+    planMsg = 'Logged. You reached them, so the follow-up plan is paused — set the next follow-up above.';
+  }
   customer.updatedAt = new Date().toISOString();
   await saveCustomerRecord(customer);
   document.getElementById('newFollowUpNote').value = '';
   document.getElementById('newFollowUpDate').value = localDateStr();
   refreshCustomerModalPanels(customer);
   const status = document.getElementById('crmLogStatus');
-  if (autoDate) status.textContent = 'Logged. Next follow-up set to ' + fmtWeekdayDate(autoDate) + ' — change it above if you want a different day.';
+  if (planMsg) status.textContent = planMsg;
+  else if (autoDate) status.textContent = 'Logged. Next follow-up set to ' + fmtWeekdayDate(autoDate) + ' — change it above if you want a different day.';
   else if (explicit) status.textContent = reached === 'yes' ? 'Logged. Set the next follow-up above so this one doesn\'t slip.' : 'Logged.';
   return customer;
 }
@@ -6393,6 +6617,7 @@ if (urlNet30Id) {
     if (data.session) {
       document.body.classList.remove('auth-locked');
       await renderSidebar();
+      updateCallsBadge();
     } else {
       document.body.classList.add('auth-locked');
     }
