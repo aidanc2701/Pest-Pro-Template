@@ -448,7 +448,16 @@
      they've signed only the chosen plan's pricing is shown. */
   .plan-options-intro{font-family:var(--sans); font-size:13px; color:var(--secondary); margin:-6px 0 18px;}
   .plan-cards{display:grid; grid-template-columns:repeat(var(--plan-cols, 3), minmax(0, 1fr)); gap:14px; font-family:var(--sans);}
-  @media screen and (max-width:640px){ .plan-cards{grid-template-columns:1fr;} }
+  /* Each card shares the grid's rows (name / initial / recurring / check /
+     button), so section totals sit at the same height on every card. */
+  @supports (grid-template-rows: subgrid){
+    .plan-cards{row-gap:0;}
+    .plan-cards .plan-card{display:grid; grid-row:span 5; grid-template-rows:subgrid; row-gap:12px; margin-bottom:14px;}
+  }
+  @media screen and (max-width:640px){
+    .plan-cards{grid-template-columns:1fr;}
+    .plan-cards .plan-card{display:flex; grid-row:auto;}
+  }
   .plan-card{
     position:relative; border:1.5px solid var(--line); border-radius:10px; padding:18px 16px 16px; background:#fff;
     display:flex; flex-direction:column; gap:10px; cursor:pointer; transition:border-color .15s ease, box-shadow .15s ease;
@@ -458,17 +467,19 @@
   .plan-card.is-active{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-tint-strong);}
   .plan-card.is-selected{border-color:var(--accent-dark); box-shadow:0 0 0 3px var(--accent); background:var(--accent-tint);}
   .plan-card-name{font-size:12px; font-weight:700; letter-spacing:1.4px; text-transform:uppercase; color:var(--accent-dark); overflow-wrap:anywhere;}
-  .plan-card-price{font-size:24px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; line-height:1.1;}
-  .plan-card-price small{display:block; font-size:11.5px; font-weight:500; color:var(--secondary); margin-top:4px; letter-spacing:.2px;}
+  .plan-card-section{display:flex; flex-direction:column;}
+  .plan-card-total{
+    display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-top:auto; padding-top:8px;
+    border-top:2px solid var(--accent); font-size:13px; font-weight:700; color:var(--accent-dark); font-variant-numeric:tabular-nums;
+  }
+  .plan-card-total span:last-child{font-size:16px; white-space:nowrap;}
+  .plan-card-section .plan-card-lines{margin-bottom:8px;}
   .plan-card-lines{list-style:none; margin:0; padding:0; font-size:12px; color:var(--ink);}
   .plan-card-lines li{display:flex; justify-content:space-between; gap:8px; padding:3px 0; border-bottom:1px dotted var(--line);}
   .plan-card-lines li:last-child{border-bottom:none;}
   .plan-card-lines li span:first-child{overflow-wrap:anywhere;}
   .plan-card-lines li span:last-child{white-space:nowrap; font-variant-numeric:tabular-nums;}
   .plan-card-lines li.plan-discount span{color:#B2472A;}
-  .plan-card-initial{border-top:1px solid var(--line); padding-top:10px;}
-  .plan-card-initial-head{display:flex; justify-content:space-between; gap:8px; font-size:12.5px; font-weight:700; color:var(--accent-dark); margin-bottom:4px; font-variant-numeric:tabular-nums;}
-  .plan-card-spacer{flex:1 1 auto;}
   .plan-select-btn{
     display:none; font-family:var(--sans); font-size:13px; font-weight:700; background:var(--accent); color:#fff;
     border:none; border-radius:20px; padding:10px 14px; cursor:pointer;
@@ -3060,22 +3071,21 @@ function renderPlanCards(){
     const plan = (editing && i === activePlanIndex) ? planFromTables(stored) : stored;
     const ini = computePricingTotals(plan.pricingInitial, plan.discountsInitial);
     const rec = computePricingTotals(plan.pricingRecurring, plan.discountsRecurring);
-    let body = '';
-    if (!oneTime) {
-      body += `<div class="plan-card-price">${formatMoney(rec.total)}<small>per service visit</small></div>` + planLinesHtml(plan.pricingRecurring, rec);
-      if (!hideInitial) {
-        body += `<div class="plan-card-initial"><div class="plan-card-initial-head"><span>Initial Visit</span><span>${formatMoney(ini.total)}</span></div>${planLinesHtml(plan.pricingInitial, ini)}</div>`;
-      }
-    } else if (!hideInitial) {
-      body += `<div class="plan-card-price">${formatMoney(ini.total)}<small>one-time service</small></div>` + planLinesHtml(plan.pricingInitial, ini);
-    }
+    // Same order as the pricing tables: each section's line items, then its
+    // total at the bottom. Both slots are always output (empty when hidden)
+    // so every card has the same rows and the totals line up across cards.
+    const section = (rows, totals, totalLabel) =>
+      `<div class="plan-card-section">${planLinesHtml(rows, totals)}` +
+      `<div class="plan-card-total"><span>${totalLabel}</span><span>${formatMoney(totals.total)}</span></div></div>`;
+    const body =
+      (hideInitial ? '<div></div>' : section(plan.pricingInitial, ini, oneTime ? 'Total:' : 'Initial Visit:')) +
+      (oneTime ? '<div></div>' : section(plan.pricingRecurring, rec, 'Per Service:'));
     const isSelected = i === selIdx;
     const isActive = editing && i === activePlanIndex;
     return `<div class="plan-card${isActive ? ' is-active' : ''}${isSelected ? ' is-selected' : ''}" data-plan-index="${i}">
       ${isActive ? '<span class="plan-editing-tag">Editing</span>' : ''}
       <div class="plan-card-name">${escapeHtml(plan.name || 'Plan ' + (i + 1))}</div>
       ${body}
-      <div class="plan-card-spacer"></div>
       <div class="plan-print-check">${isSelected ? '☑ Selected' : '☐ Choose this plan'}</div>
       <button type="button" class="plan-select-btn">${isSelected ? 'Selected ✓' : 'Choose this plan'}</button>
     </div>`;
