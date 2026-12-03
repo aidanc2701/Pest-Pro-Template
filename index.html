@@ -209,6 +209,7 @@
   body.signing-view td.del, body.editor-locked-signed td.del,
   body.signing-view td.drag, body.editor-locked-signed td.drag,
   body.signing-view th.drag-header, body.editor-locked-signed th.drag-header,
+  body.signing-view th.del-header, body.editor-locked-signed th.del-header,
   body.signing-view .term-row .term-del, body.editor-locked-signed .term-row .term-del,
   body.signing-view .clause-del, body.editor-locked-signed .clause-del,
   body.signing-view .photo-cell .photo-del, body.editor-locked-signed .photo-cell .photo-del,
@@ -643,6 +644,8 @@
   }
   #addonTableWrap .pricing td input[type="text"]{font-family:var(--sans);}
   #addonTableWrap .pricing td{vertical-align:top;}
+  #addonTable.freq-mode .addon-total-col{display:none;}
+  #addonTable .addon-price-print{text-align:right;}
   .addon-desc-input{
     display:block; width:100%; border:none; background:transparent;
     font-family:var(--sans); font-size:12px; font-style:italic; color:var(--secondary);
@@ -819,7 +822,7 @@
   }
 
   @media print{
-    .toolbar, .add-row-btn, td.del, td.drag, th.drag-header{display:none !important;}
+    .toolbar, .add-row-btn, td.del, td.drag, th.drag-header, th.del-header{display:none !important;}
     body{background:#fff;}
     /* .sheet's own background is a warm off-white ("paper") for a nicer
        on-screen look -- left alone, that same tint prints across the
@@ -1837,7 +1840,7 @@ I certify that I am authorized to execute this agreement on behalf of the above 
           <th style="width:14%;">Qty</th>
           <th style="width:18%;">Unit Price</th>
           <th style="width:18%;">Line Total</th>
-          <th></th>
+          <th class="del-header"></th>
         </tr>
       </thead>
       <tbody id="pricingBodyInitial"></tbody>
@@ -1868,7 +1871,7 @@ I certify that I am authorized to execute this agreement on behalf of the above 
           <th style="width:14%;">Qty</th>
           <th style="width:18%;">Unit Price</th>
           <th style="width:18%;">Line Total</th>
-          <th></th>
+          <th class="del-header"></th>
         </tr>
       </thead>
       <tbody id="pricingBodyRecurring"></tbody>
@@ -1905,14 +1908,15 @@ I certify that I am authorized to execute this agreement on behalf of the above 
         <div id="whatsNotIncluded" class="rich-text-field" data-save="whatsNotIncluded" contenteditable="true" data-placeholder="List services available on an as-needed basis beyond this proposal's scope — e.g. bed bug treatment, wildlife service, termite treatment — with pricing for whenever the situation comes up."></div>
       </div>
       <div id="addonTableWrap" style="display:none;">
-        <table class="pricing" id="addonTable">
+        <table class="pricing freq-mode" id="addonTable">
           <thead>
             <tr>
               <th class="drag-header" style="width:24px;"></th>
-              <th style="width:54%;">Item</th>
+              <th style="width:54%;" id="addonItemHeader">Item</th>
               <th style="width:16%;" id="addonColumnHeader">Frequency</th>
-              <th style="width:16%;">Price</th>
-              <th></th>
+              <th style="width:16%;" id="addonPriceHeader">Price</th>
+              <th style="width:14%;" class="addon-total-col">Total</th>
+              <th class="del-header"></th>
             </tr>
           </thead>
           <tbody id="addonTableBody"></tbody>
@@ -3329,6 +3333,21 @@ function syncAddonPriceText(input){
     const num = Number(raw);
     span.textContent = (raw !== '' && !isNaN(num)) ? formatMoney(num) : raw;
   }
+  const tr = input.closest('tr');
+  if (tr) updateAddonTotal(tr);
+}
+
+// Quantity mode: Total = quantity x price each. A non-number quantity
+// (N/A, As-Needed, blank) counts as 1; a non-number price (e.g. "Quote
+// Needed") is shown as-is.
+function updateAddonTotal(tr){
+  const cell = tr && tr.querySelector('.addon-total-col');
+  if (!cell) return;
+  const inputs = tr.querySelectorAll('td.num input');
+  const qtyRaw = inputs[0].value.trim(), priceRaw = inputs[1].value.trim();
+  const qty = Number(qtyRaw), price = Number(priceRaw);
+  if (priceRaw === '' || isNaN(price)) { cell.textContent = priceRaw; return; }
+  cell.textContent = formatMoney((qtyRaw !== '' && !isNaN(qty) ? qty : 1) * price);
 }
 
 function onAddonItemChange(select){
@@ -3371,8 +3390,9 @@ function addAddonRow(item, qty, price, description){
       <select onchange="onAddonItemChange(this);">${makeOptionsHtml(selectedOption, addonItems)}</select><textarea class="custom-item-input" placeholder="Type item name" style="display:${selectedOption === 'Other (custom)' ? 'block' : 'none'};" oninput="resizeTextarea(this); syncItemText(this.previousElementSibling)">${customValueEscaped}</textarea><span class="print-item-text"></span>
       <textarea class="addon-desc-input" placeholder="Optional short description">${descEscaped}</textarea>
     </td>
-    <td class="num"><input type="text" list="addonQtyChoices" title="Type anything, or pick N/A" value="${freqEscaped}"></td>
+    <td class="num"><input type="text" list="addonQtyChoices" title="Type anything, or pick N/A" value="${freqEscaped}" oninput="updateAddonTotal(this.closest('tr'))"></td>
     <td class="num"><input type="text" inputmode="decimal" class="addon-price-input" value="${price != null ? price : 0}" oninput="syncAddonPriceText(this)"><span class="addon-price-print print-item-text"></span></td>
+    <td class="linetotal addon-total-col"></td>
     <td class="del"><button type="button" onclick="pushUndoSnapshot(); this.closest('tr').remove();">&times;</button></td>
   `;
   tr.addEventListener('dragstart', (e)=>{
@@ -3418,6 +3438,13 @@ function onAddonColumnChange(){
   const v = document.getElementById('addonColumnSelect').value === 'Quantity' ? 'Quantity' : 'Frequency';
   document.getElementById('addonColumnSelect').value = v;
   document.getElementById('addonColumnHeader').textContent = v;
+  // Quantity mode shows the math: Price Each and a Total column.
+  const qtyMode = v === 'Quantity';
+  document.getElementById('addonTable').classList.toggle('freq-mode', !qtyMode);
+  document.getElementById('addonPriceHeader').textContent = qtyMode ? 'Price Each' : 'Price';
+  document.getElementById('addonItemHeader').style.width = qtyMode ? '40%' : '54%';
+  document.getElementById('addonColumnHeader').style.width = qtyMode ? '14%' : '16%';
+  document.querySelectorAll('#addonTableBody tr').forEach(updateAddonTotal);
   document.getElementById('addonColumnLabel').style.display =
     document.getElementById('addonModeSelect').value === 'table' ? '' : 'none';
 }
